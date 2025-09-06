@@ -1,15 +1,14 @@
 const std = @import("std");
-const template = @import("demo-ztt");
-
+const renderer = @import("renderer");
 pub fn main() !void {
-    var stdout = std.io.getStdOut();
+    var fwriter = std.fs.File.stdout().writer(&.{});
 
     const Item = struct {
         name: [:0]const u8,
         weight: f32,
     };
 
-    try template.render(stdout.writer(), .{
+    try renderer.render(&fwriter.interface, .{
         .intro = "This is an introduction to the Zig Text Template system!",
         .list = [_]Item{
             .{ .name = "Flour", .weight = 0.5 },

@@ -1,19 +1,36 @@
 const std = @import("std");
+const Io = std.Io;
 
 pub fn main() !void {
-    const argv = try std.process.argsAlloc(std.heap.c_allocator);
-    defer std.process.argsFree(std.heap.c_allocator, argv);
+    var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const argv = try std.process.argsAlloc(arena);
+    defer std.process.argsFree(arena, argv);
 
-    if (argv.len != 3)
-        @panic("usage: template-renderer <input> <output>");
-
-    const source = try std.fs.cwd().readFileAlloc(std.heap.c_allocator, argv[1], 1 << 30);
-    defer std.heap.c_allocator.free(source);
+    if (argv.len != 3) {
+        std.debug.print(
+            \\
+            \\usage: template-renderer <input> <output>
+            \\
+            \\  <input>:  a ztt file path.  example: input.ztt
+            \\  <output>:  a zig file path  example: renderer.zig
+            \\
+            \\Converts input into a renderer which can be imported into zig code
+            \\
+            \\
+        , .{});
+        return error.MissingArgs;
+    }
+    const source = try std.fs.cwd().readFileAlloc(arena, argv[1], 1 << 30);
+    defer arena.free(source);
 
     var out_file = try std.fs.cwd().createFile(argv[2], .{});
     defer out_file.close();
 
-    try renderToStream(std.heap.c_allocator, source, out_file.writer());
+    var buf: [4096]u8 = undefined;
+    var fwriter = out_file.writer(&buf);
+    try renderToStream(arena, source, &fwriter.interface);
 }
 
 fn isOpeningBrace(char: u8) bool {
@@ -94,15 +111,11 @@ fn scanFormatExpr(source: []const u8) !FormatArgs {
     };
 }
 
-fn renderToStream(maybe_allocator: ?std.mem.Allocator, source: []const u8, stream: anytype) !void {
-    var buffered_out = std.io.bufferedWriter(stream);
-
-    const BufferedStream = @TypeOf(buffered_out);
-
+fn renderToStream(allocator: std.mem.Allocator, source: []const u8, stream: *Io.Writer) !void {
     const OutStream = struct {
         const Self = @This();
 
-        stream: BufferedStream.Writer,
+        stream: *Io.Writer,
 
         fn emitRaw(emitter: Self, str: []const u8) !void {
             try emitter.stream.writeAll(str);
@@ -115,29 +128,29 @@ fn renderToStream(maybe_allocator: ?std.mem.Allocator, source: []const u8, strea
         fn emitPlainText(emitter: Self, str: []const u8) !void {
             if (str.len == 0)
                 return;
-            try emitter.stream.print("    try stream.writeAll(\"{}\");\n", .{std.zig.fmtEscapes(str)});
+            try emitter.stream.print("    try stream.writeAll(\"{f}\");\n", .{std.zig.fmtString(str)});
         }
     };
 
-    const output = OutStream{
-        .stream = buffered_out.writer(),
-    };
+    const output = OutStream{ .stream = stream };
 
     try output.emitRaw(
-        \\pub fn render(stream: anytype, ctx: anytype) !void {
-        \\  // beware of this dirty hack for pseudo-unused
-        \\  {
-        \\      const  ___magic = .{ stream, ctx };
-        \\      _ = ___magic;
-        \\  }
+        \\pub fn render(stream: *std.Io.Writer, ctx: anytype) !void {
+        \\  // beware of this dirty discard which avoids unused errors.
+        \\  _ = .{ stream, ctx };
+        \\
         \\  // here comes the actual content
         \\
     );
 
     var global_scope = std.ArrayListUnmanaged(u8){};
-    defer if (maybe_allocator) |alloc| {
-        global_scope.deinit(alloc);
-    };
+    defer global_scope.deinit(allocator);
+
+    try global_scope.appendSlice(allocator,
+        \\
+        \\const std = @import("std");
+        \\
+    );
 
     var pos: usize = 0;
     while (pos < source.len) {
@@ -160,8 +173,6 @@ fn renderToStream(maybe_allocator: ?std.mem.Allocator, source: []const u8, strea
                         // std.debug.print("--- PARSE RESULT ---\n{s}\n----\n", .{content});
                         switch (item) {
                             '#' => {
-                                const allocator = maybe_allocator orelse return error.GlobalScopeRequiresAllocator;
-
                                 try global_scope.append(allocator, '\n');
                                 try global_scope.appendSlice(allocator, content);
                                 try global_scope.append(allocator, '\n');
@@ -169,7 +180,7 @@ fn renderToStream(maybe_allocator: ?std.mem.Allocator, source: []const u8, strea
                             '=' => {
                                 const fmt = try scanFormatExpr(content);
 
-                                try output.emitRawFormatted("    try stream.print(\"{}\", .{{", .{std.zig.fmtEscapes(fmt.fmt_string orelse "{}")});
+                                try output.emitRawFormatted("    try stream.print(\"{f}\", .{{", .{std.zig.fmtString(fmt.fmt_string orelse "{}")});
                                 try output.emitRaw(fmt.expression);
                                 try output.emitRaw("});\n");
                             },
@@ -201,5 +212,6 @@ fn renderToStream(maybe_allocator: ?std.mem.Allocator, source: []const u8, strea
 
     try output.emitRaw(global_scope.items);
 
-    try buffered_out.flush();
+    // std.debug.print("{s}", .{stream.buffered()});
+    try stream.flush();
 }

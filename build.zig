@@ -1,30 +1,25 @@
 const std = @import("std");
-
-const TemplateStep = @import("src/TemplateStep.zig");
-
-pub fn build(b: *std.build.Builder) void {
+pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
-    const mode = b.standardReleaseOptions();
-
-    const template_step = TemplateStep.createSource(b, std.build.FileSource{
-        .path = "example/layout.ztt",
+    const template_renderer_mod = b.addModule("template-renderer", .{
+        .root_source_file = b.path("src/template-renderer.zig"),
+        .target = target,
     });
+    _ = template_renderer_mod;
+}
 
-    const exe = b.addExecutable("demo", "example/main.zig");
-    exe.addPackage(std.build.Pkg{
-        .name = "template",
-        .source = template_step.getFileSource(),
+pub fn rendererMod(
+    b: *std.Build,
+    template_renderer_mod: *std.Build.Module,
+    ztt_file_path: std.Build.LazyPath,
+) *std.Build.Module {
+    const tool = b.addExecutable(.{
+        .name = "template-renderer",
+        .root_module = template_renderer_mod,
     });
-    exe.setTarget(target);
-    exe.setBuildMode(mode);
-    exe.install();
-
-    const run_cmd = exe.run();
-    run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
-
-    const run_step = b.step("run", "Run the demo");
-    run_step.dependOn(&run_cmd.step);
+    const run_tool = b.addRunArtifact(tool);
+    run_tool.addFileArg(ztt_file_path);
+    return b.createModule(.{
+        .root_source_file = run_tool.addOutputFileArg("renderer.zig"),
+    });
 }
