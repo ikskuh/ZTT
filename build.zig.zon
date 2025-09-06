@@ -1,12 +1,14 @@
 .{
-    .name = .tmpl_zig,
-    .version = "0.0.0",
-    .fingerprint = 0x5d582ccc0d98c350, // Changing this has security and trust implications.
+    .name = .ZTT,
+    .version = "0.0.1",
+    .fingerprint = 0x2cbb7fc973517eca, // Changing this has security and trust implications.
     .minimum_zig_version = "0.15.1",
     .dependencies = .{},
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "LICENSE",
+        "README.md",
         "src",
     },
 }
