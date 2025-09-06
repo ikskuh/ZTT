@@ -1,7 +1,7 @@
 .{
-    .name = .testing,
+    .name = .demo,
     .version = "0.0.0",
-    .fingerprint = 0xe8f35a067ac03ff8, // Changing this has security and trust implications.
+    .fingerprint = 0xd642dfa0036d7216, // Changing this has security and trust implications.
     .minimum_zig_version = "0.15.1",
     .dependencies = .{
         .ZTT = .{

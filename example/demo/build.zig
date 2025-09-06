@@ -3,7 +3,6 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-
     const exe = b.addExecutable(.{
         .name = "exe",
         .root_module = b.createModule(.{
@@ -13,8 +12,8 @@ pub fn build(b: *std.Build) void {
             .imports = &.{.{
                 .name = "renderer",
                 .module = @import("ZTT").rendererMod(
-                    b,
-                    b.dependency("ZTT", .{}).module("template-renderer"),
+                    b.dependency("ZTT", .{}).builder,
+                    target,
                     b.path("main.ztt"),
                 ),
             }},
