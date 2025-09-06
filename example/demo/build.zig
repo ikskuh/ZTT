@@ -11,11 +11,13 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{.{
                 .name = "renderer",
-                .module = @import("ZTT").rendererMod(
-                    b.dependency("ZTT", .{}).builder,
-                    target,
-                    b.path("main.ztt"),
-                ),
+                .module = b.createModule(.{
+                    .root_source_file = @import("ZTT").templateRenderer(
+                        b,
+                        b.dependency("ZTT", .{}),
+                        b.path("main.ztt"),
+                    ),
+                }),
             }},
         }),
     });
