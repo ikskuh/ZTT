@@ -1,0 +1,20 @@
+<#
+// This tag lets you import global statements available to the `render()` function
+// `const std = @import("std");` is automatically added so you can skip that.
+#>
+
+# Zig Text Template
+
+ctx.intro: <= ctx.intro : {s:-^10} =>
+
+The following list has <= ctx.list.len => items:
+
+<? for(ctx.list) |item| { ?>
+    - <= item.name : {s} => *(weight <= item.weight : {d:.1} => kg)*
+<? } ?>
+
+<= "hello:world" : {s} =>
+
+<= (10 + 20 * 30) =>
+
+<= std.math.log10(10 + 20 * 30) =>

@@ -9,7 +9,7 @@ Consider the following example:
 ```zig
 <#
 // This tag let's you import global statements available to the `render()` function
-const std = @import("std");
+// `const std = @import("std");` is automatically added so you can skip that.
 #>
 
 # Zig Text Template
@@ -46,13 +46,11 @@ pub fn render(stream: anytype, ctx: anytype) !void {
 
 This function must be invoked with a `std.io.Writer` for the first argument and *any* value for the second argument. `ctx` is meant to pass information from the caller to the template engine to allow dynamic content generation.
 
-To generate templates in your build script, just run the executable with `FileSource`s.
-
-```zig
-< TO BE DONE >
+To generate templates in your build script, follow [build.zig](example/demo/build.zig) and the [example/demo](example/demo) folder.  You'll have to replace
+the path to the ZTT dependency in your [build.zig.zon](example/demo/build.zig.zon) with a url.  You can do that by running the following in your project root:
+```console
+zig fetch --save git+https://github.com/ikskuh/ZTT
 ```
-
-For a full example, see `build.zig` and the `example` folder.
 
 ## Syntax
 
