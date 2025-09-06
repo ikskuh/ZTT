@@ -10,5 +10,6 @@
         "LICENSE",
         "README.md",
         "src",
+        "example",
     },
 }

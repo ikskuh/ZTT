@@ -1,29 +1,33 @@
 const std = @import("std");
+
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
-    const template_renderer_mod = b.addModule("template-renderer", .{
+    const mod = b.addModule("template-renderer", .{
         .root_source_file = b.path("src/template-renderer.zig"),
         .target = target,
     });
-    _ = template_renderer_mod;
+    const tool = b.addExecutable(.{
+        .name = "template-renderer",
+        .root_module = mod,
+    });
+    // install is necessary to avoid panic: unable to find artifact
+    // 'template-renderer' in templateRenderer()
+    b.installArtifact(tool);
+    const run_tool = b.addRunArtifact(tool);
+    if (b.args) |args| run_tool.addArgs(args);
+    const tool_step = b.step(
+        "run",
+        "run template renderer.  arguments: <input_path> <output_path>.",
+    );
+    tool_step.dependOn(&run_tool.step);
 }
 
-pub fn rendererMod(
-    /// must be `b.dependency("ZTT", .{}).builder`
-    this_build: *std.Build,
-    target: std.Build.ResolvedTarget,
-    ztt_file_path: std.Build.LazyPath,
-) *std.Build.Module {
-    const tool = this_build.addExecutable(.{
-        .name = "template-renderer",
-        .root_module = this_build.createModule(.{
-            .root_source_file = this_build.path("src/template-renderer.zig"),
-            .target = target,
-        }),
-    });
-    const run_tool = this_build.addRunArtifact(tool);
-    run_tool.addFileArg(ztt_file_path);
-    return this_build.createModule(.{
-        .root_source_file = run_tool.addOutputFileArg("renderer.zig"),
-    });
+pub fn templateRenderer(
+    b: *std.Build,
+    ztt: *std.Build.Dependency,
+    ztt_source_path: std.Build.LazyPath,
+) std.Build.LazyPath {
+    const run = b.addRunArtifact(ztt.artifact("template-renderer"));
+    run.addFileArg(ztt_source_path);
+    return run.addOutputFileArg("renderer.zig");
 }
