@@ -22,12 +22,12 @@ pub fn build(b: *std.Build) void {
     tool_step.dependOn(&run_tool.step);
 }
 
-pub fn templateRenderer(
+pub fn renderTemplate(
     b: *std.Build,
     ztt: *std.Build.Dependency,
     ztt_source_path: std.Build.LazyPath,
 ) std.Build.LazyPath {
     const run = b.addRunArtifact(ztt.artifact("template-renderer"));
     run.addFileArg(ztt_source_path);
-    return run.addOutputFileArg("renderer.zig");
+    return run.addOutputFileArg("template.zig");
 }
